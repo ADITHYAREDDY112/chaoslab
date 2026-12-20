@@ -72,3 +72,7 @@ test('summarize scores health', () => {
   expect(summarize(evaluate(topology, [])).score).toBe(100);
   expect(summarize(evaluate(topology, [f('db', 'down')]))).toMatchObject({ down: 4, degraded: 2, healthy: 0, score: 17 });
 });
+
+test('summarize handles an empty state map', () => {
+  expect(summarize({})).toEqual({ healthy: 0, degraded: 0, down: 0, score: 0 });
+});

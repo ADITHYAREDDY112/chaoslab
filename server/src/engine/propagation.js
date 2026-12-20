@@ -99,7 +99,8 @@ function summarize(states) {
   const nodes = Object.values(states);
   const count = (s) => nodes.filter((n) => n.state === s).length;
   const healthy = count('healthy'), degraded = count('degraded'), down = count('down');
-  return { healthy, degraded, down, score: Math.round((100 * (healthy + 0.5 * degraded)) / nodes.length) };
+  const score = nodes.length ? Math.round((100 * (healthy + 0.5 * degraded)) / nodes.length) : 0;
+  return { healthy, degraded, down, score };
 }
 
 module.exports = { evaluate, blastRadius, impactOfFailure, summarize, orderDependenciesFirst };
