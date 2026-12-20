@@ -49,7 +49,7 @@ Topology lives in `server/src/config/topology.js`. Faults and incidents are stor
 ## Setup
 Requires Node 18+ and a MongoDB instance (local or Atlas).
 ```bash
-git clone <your-repo-url> && cd chaoslab
+git clone https://github.com/ADITHYAREDDY112/chaoslab.git && cd chaoslab
 cd server && cp .env.example .env && npm install
 cd ../client && npm install
 ```
