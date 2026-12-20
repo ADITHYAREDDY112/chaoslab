@@ -2,7 +2,15 @@
 
 An interactive infrastructure failure simulator for a small e-commerce business. Break a service (database, payments, auth) and watch the failure propagate through the dependency map, see what happens to a real checkout flow, and track recovery.
 
-> TODO: add screenshots / a short demo link here (`docs/` folder or Loom).
+## Screenshots
+
+Healthy system:
+
+![ChaosLab healthy system](docs/chaoslab-healthy.png)
+
+Payment service down:
+
+![ChaosLab payment failure](docs/chaoslab-payment-down.png)
 
 ## Problem it solves
 Teams often don't know which services are single points of failure until production breaks. ChaosLab makes dependencies explicit and lets you ask "what if X goes down?" safely.
@@ -71,8 +79,28 @@ Unit tests cover propagation (hard/soft, timeouts, diamonds, cycles, recovery), 
 - The UI polls every 2s instead of using websockets.
 
 ## AI development experience (Code0)
-<!-- Fill in 3-5 REAL entries from your own use of Code0. Reviewers check the verification detail. -->
-1. **Task:** ...
-   - **Prompt / how Code0 helped:** ...
-   - **What I verified independently:** ... (tests, manual API call, reading the diff)
-   - **Outcome / what I changed:** ...
+The Code0 VS Code extension appeared as **CodeZero** in the editor. The following log records the actual prompts, outputs, changes, and checks from this development session.
+
+1. **Task:** Explain the propagation engine.
+   - **Prompt:** `Now that the repository is indexed, explain server/src/engine/propagation.js from the actual checkout. Cover dependency ordering, hard versus soft dependency effects, latency accumulation, blast radius, summarize behavior, and the most important edge cases. Read-only: do not edit files.`
+   - **What Code0 produced:** It explained Kahn dependency ordering, hard/soft propagation, latency accumulation, reverse BFS blast-radius traversal, and edge cases including resolved faults, multiple faults, diamond graphs, deduplication, and invalid IDs.
+   - **What I personally verified:** TODO
+   - **Outcome / what changed:** Read-only task; no files changed.
+
+2. **Task:** Generate additional circuit-breaker and propagation edge-case tests.
+   - **Prompt:** `Inspect server/src/engine/circuitBreaker.js and server/src/engine/propagation.js and propose a focused set of additional edge-case Jest tests for behavior not already covered. Include any real defect you suspect, but do not edit files until you show me the proposed test cases and rationale.`
+   - **What Code0 produced:** The first attempt failed because Code0 had no indexed repository and could not read the requested files. After the repository was shared, its test specialist identified two leads—empty-summary `NaN` and async Promise handling in the breaker—but its verification pass stalled on one command. No tests were generated or applied from this task.
+   - **What I personally verified:** TODO
+   - **Outcome / what changed:** The incomplete result was recorded and not treated as a completed test-generation task.
+
+3. **Task:** Debug one genuine correctness issue.
+   - **Prompt:** `Debug this repository against its stated workflow. Inspect the current code and tests, identify one genuine runtime or correctness issue that can be fixed safely, propose the smallest patch, and apply it only after explaining the cause. Then state the exact test or command that should verify the patch. Do not modify README or invent verification.`
+   - **What Code0 produced:** It confirmed that `summarize({})` divided by zero and returned `score: NaN`, which would serialize as `null` through Express. It proposed returning `score: 0` for an empty state map and adding a regression assertion.
+   - **What I personally verified:** TODO
+   - **Outcome / what changed:** The safe patch was applied in `server/src/engine/propagation.js`, with an empty-map regression test added to `server/tests/propagation.test.js`.
+
+4. **Task:** Refactor duplicated snapshot handling in the API routes.
+   - **Prompt:** `Perform a small behavior-preserving refactor in server/src/routes/api.js. Focus on reducing duplication around current state and snapshot handling without changing the HTTP contract. First explain the proposed diff and why it is safe, then apply only the minimal refactor. Do not edit README. Finish with the exact test command to run.`
+   - **What Code0 produced:** It proposed extracting `currentStateWithSnapshot()` and reusing it in `DELETE /faults/:id` and `POST /reset`, while leaving `POST /faults` unchanged because that route saves `fault.affected` before its snapshot.
+   - **What I personally verified:** TODO
+   - **Outcome / what changed:** Code0 applied the minimal helper extraction. Its `node --check server/src/routes/api.js` and `git diff --check` checks passed; its Jest attempt was unavailable at that moment because dependencies had not yet been installed.
