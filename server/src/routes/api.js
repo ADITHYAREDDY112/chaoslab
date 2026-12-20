@@ -35,6 +35,12 @@ async function recordSnapshot(summary) {
   await HealthSnapshot.create(summary);
 }
 
+async function currentStateWithSnapshot() {
+  const state = await currentState();
+  await recordSnapshot(state.summary);
+  return state;
+}
+
 router.get('/topology', (req, res) => res.json(topology));
 
 router.get('/state', asyncHandler(async (req, res) => res.json(await currentState())));
@@ -59,16 +65,14 @@ router.post('/faults', asyncHandler(async (req, res) => {
 router.delete('/faults/:id', asyncHandler(async (req, res) => {
   const fault = await Fault.findOneAndUpdate({ _id: req.params.id, resolvedAt: null }, { resolvedAt: new Date() }, { new: true });
   if (!fault) throw new HttpError(404, 'No active fault with that id');
-  const state = await currentState();
-  await recordSnapshot(state.summary);
+  const state = await currentStateWithSnapshot();
   res.json({ fault, ...state });
 }));
 
 router.post('/reset', asyncHandler(async (req, res) => {
   await Fault.updateMany({ resolvedAt: null }, { resolvedAt: new Date() });
   resetBreakers();
-  const state = await currentState();
-  await recordSnapshot(state.summary);
+  const state = await currentStateWithSnapshot();
   res.json(state);
 }));
 
