@@ -84,23 +84,31 @@ The Code0 VS Code extension appeared as **CodeZero** in the editor. The followin
 1. **Task:** Explain the propagation engine.
    - **Prompt:** `Now that the repository is indexed, explain server/src/engine/propagation.js from the actual checkout. Cover dependency ordering, hard versus soft dependency effects, latency accumulation, blast radius, summarize behavior, and the most important edge cases. Read-only: do not edit files.`
    - **What Code0 produced:** It explained Kahn dependency ordering, hard/soft propagation, latency accumulation, reverse BFS blast-radius traversal, and edge cases including resolved faults, multiple faults, diamond graphs, deduplication, and invalid IDs.
-   - **What I personally verified:** TODO
+   - **How it was checked:**
+     - `node -e "const {topology}=require('./src/config/topology'); const p=require('./src/engine/propagation'); const down=p.evaluate(topology,[{service:'db',type:'down'}]); const slow=p.evaluate(topology,[{service:'db',type:'latency',value:1000}]); console.log(JSON.stringify({dependencyOrder:p.orderDependenciesFirst(topology),dbDown:{auth:down.auth.state,payment:down.payment.state,checkout:down.checkout.state},latency:{auth:slow.auth.latencyMs,checkout:slow.checkout.latencyMs},blastRadius:p.blastRadius(topology,'db').sort(),emptySummary:p.summarize({})},null,2));"` → loaded `server/src/engine/propagation.js` and matched the explanation: dependency-first order was `db, auth, inventory, payment, notification, checkout`; DB down made hard `auth` down, soft `payment` degraded, and `checkout` down; DB latency accumulated to `auth=1040ms` and `checkout=1060ms`; reverse BFS returned all five dependents in the blast radius; the empty summary returned `score=0`.
    - **Outcome / what changed:** Read-only task; no files changed.
 
 2. **Task:** Generate additional circuit-breaker and propagation edge-case tests.
    - **Prompt:** `Inspect server/src/engine/circuitBreaker.js and server/src/engine/propagation.js and propose a focused set of additional edge-case Jest tests for behavior not already covered. Include any real defect you suspect, but do not edit files until you show me the proposed test cases and rationale.`
    - **What Code0 produced:** The first attempt failed because Code0 had no indexed repository and could not read the requested files. After the repository was shared, its test specialist identified two leads—empty-summary `NaN` and async Promise handling in the breaker—but its verification pass stalled on one command. No tests were generated or applied from this task.
-   - **What I personally verified:** TODO
+   - **How it was checked:**
+     - `npm.cmd test` → 4 suites passed and 32 tests passed. No tests were generated from this Code0 task; the specialist pass stalled and no additional test file was created.
    - **Outcome / what changed:** The incomplete result was recorded and not treated as a completed test-generation task.
 
 3. **Task:** Debug one genuine correctness issue.
    - **Prompt:** `Debug this repository against its stated workflow. Inspect the current code and tests, identify one genuine runtime or correctness issue that can be fixed safely, propose the smallest patch, and apply it only after explaining the cause. Then state the exact test or command that should verify the patch. Do not modify README or invent verification.`
    - **What Code0 produced:** It confirmed that `summarize({})` divided by zero and returned `score: NaN`, which would serialize as `null` through Express. It proposed returning `score: 0` for an empty state map and adding a regression assertion.
-   - **What I personally verified:** TODO
+   - **How it was checked:**
+     - `rg -n "summarize handles an empty state map|summarize\(\{\}\)" tests/propagation.test.js src/engine/propagation.js` → the regression test exists at `tests/propagation.test.js:76-77`.
+     - `npm.cmd test` → 4 suites passed and 32 tests passed, including the empty-map regression.
+     - The propagation `node -e` check above → `summarize({})` returned `{ healthy: 0, degraded: 0, down: 0, score: 0 }`.
    - **Outcome / what changed:** The safe patch was applied in `server/src/engine/propagation.js`, with an empty-map regression test added to `server/tests/propagation.test.js`.
 
 4. **Task:** Refactor duplicated snapshot handling in the API routes.
    - **Prompt:** `Perform a small behavior-preserving refactor in server/src/routes/api.js. Focus on reducing duplication around current state and snapshot handling without changing the HTTP contract. First explain the proposed diff and why it is safe, then apply only the minimal refactor. Do not edit README. Finish with the exact test command to run.`
    - **What Code0 produced:** It proposed extracting `currentStateWithSnapshot()` and reusing it in `DELETE /faults/:id` and `POST /reset`, while leaving `POST /faults` unchanged because that route saves `fault.affected` before its snapshot.
-   - **What I personally verified:** TODO
+   - **How it was checked:**
+     - `git diff --stat a6ab8dd^ a6ab8dd -- server/src/routes/api.js` → `1 file changed, 8 insertions(+), 4 deletions(-)`.
+     - `git diff --unified=0 a6ab8dd^ a6ab8dd -- server/src/routes/api.js` → only added `currentStateWithSnapshot()` and replaced the duplicate sequence in `DELETE /faults/:id` and `POST /reset`; there was no `POST /faults` diff.
+     - `npm.cmd test` → 4 suites passed and 32 tests passed.
    - **Outcome / what changed:** Code0 applied the minimal helper extraction. Its `node --check server/src/routes/api.js` and `git diff --check` checks passed; its Jest attempt was unavailable at that moment because dependencies had not yet been installed.
